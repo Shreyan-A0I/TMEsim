@@ -1,0 +1,7 @@
+# Frangieh et al. 2021 Extended Data Fig. 7d: control and KO 2686 cells without TILs, viable cells relative to t0.
+# Time point not stated. Read from the vector graphics (literature/digitize.py).
+genotype,mean,rep1,rep2,rep3
+control,1.838,1.817,1.853,1.857
+B2M,1.865,1.769,1.897,1.942
+CD58,1.767,1.734,1.755,1.822
+CD274,1.821,1.778,1.844,1.853

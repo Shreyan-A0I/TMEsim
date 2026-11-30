@@ -61,3 +61,26 @@ def load_modules() -> pd.Series:
     # Returns knockout gene (165) -> module number.
     raw = pd.read_excel(SUPP_TABLES, sheet_name="Supplementary Table 6", header=None).iloc[4:, :2].dropna()
     return pd.Series(raw[0].astype(int).values, index=raw[1].values, name="module")
+
+
+def load_screen_guides() -> pd.DataFrame:
+    # Viability screen per guide (1,501): log2 fold change, co-culture vs IFNγ arm at 48 h (Supp. Table 2h/2l/2p).
+    # Returns guides x [gene, LFC at TIL:tumor ratio 1, 2, 4]. Gene-level LFC (load_screen) = median of the gene's guides.
+    sheets = {1: "2h", 2: "2l", 4: "2p"}
+    tables = {rho: load_supp_table(s).set_index("sgrna") for rho, s in sheets.items()}
+    out = pd.DataFrame({rho: t["LFC"].astype(float) for rho, t in tables.items()})
+    out.insert(0, "gene", tables[1]["Gene"])
+    return out
+
+
+def load_cell_counts() -> pd.DataFrame:
+    # Perturb-CITE-seq cells with exactly one guide (MOI = 1), counted per target gene x condition.
+    # Rows: 248 genes + 2 control families (CONTROL_TARGETS); columns: Control, IFNγ, Co-culture.
+    meta = load_metadata()
+    meta = meta[meta["MOI"] == 1]
+    return meta.groupby([meta["sgRNA"].map(guide_target), "condition"]).size().unstack(fill_value=0)
+
+
+def load_csv(path: str) -> pd.DataFrame:
+    # Small tables under data/, e.g. "digitized/fig1b.csv" or "paper/killing_48h.csv"; "#" lines are source notes.
+    return pd.read_csv(DATA / path, comment="#")

@@ -1,0 +1,24 @@
+# Frangieh et al. 2021 Fig. 5f: competition assay, 2686 cells, 48 h co-culture with TILs.
+# log2 of KO (RFP) / parental (BFP) viable cells, normalized to the same ratio without TILs (Methods).
+# control = parental vs parental. Read from the vector graphics (literature/digitize.py).
+genotype,ratio_til_to_tumor,log2_enrichment,rep1,rep2,rep3
+control,0,0.000,0.007,0.030,0.030
+B2M,0,0.036,0.060,0.075,0.082
+CD58,0,0.000,-0.038,-0.008,-0.000
+CD274,0,0.000,0.030,0.052,0.067
+control,0.5,0.070,0.112,0.112,0.127
+B2M,0.5,0.932,0.922,0.990,1.012
+CD58,0.5,0.415,0.405,0.472,0.510
+CD274,0.5,0.029,0.052,0.060,0.075
+control,1,0.092,0.045,0.105,0.255
+B2M,1,2.207,2.010,2.235,2.498
+CD58,1,0.835,0.862,0.870,0.900
+CD274,1,0.040,0.037,0.090,0.120
+control,2,0.130,0.142,0.150,0.232
+B2M,2,4.180,3.698,4.381,4.584
+CD58,2,1.765,1.658,1.748,2.010
+CD274,2,-0.133,-0.263,-0.203,-0.068
+control,4,0.077,-0.541,0.202,0.705
+B2M,4,5.830,5.446,5.949,6.219
+CD58,4,3.347,2.963,3.533,3.676
+CD274,4,-1.085,-1.403,-1.403,-0.593
