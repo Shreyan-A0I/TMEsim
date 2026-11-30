@@ -1,8 +1,10 @@
-// Stochastic agent version of M1 on the floor of a well (2D, periodic square). No DOM: runs in the browser or Node.
-// Units: µm, h. Tumor cells are adherent (fixed); T cells crawl as persistent random walkers.
+// Stochastic agent version of M1 in a cube of gel (3D, reflecting walls). No DOM: runs in the browser or Node.
+// Units: µm, h. Tumor cells are fixed; T cells migrate as persistent random walkers.
+// The geometry is a display choice (the paper's cells grew in wells); only the killing rates are fit to data.
 //
 // One T cell meeting one tumor cell:
-//   contact  T cell centre comes within tumorRadius + tcellRadius of a live tumor cell (new cell only)
+//   contact  T cell centre comes within tumorRadius + tcellRadius of a live tumor cell; every touched cell counts
+//            (nearest-only would shield cells with close neighbours and make the hazard uneven)
 //   bind     with probability pBind * (1 + p), p = module's fitted value (0 for non-targeting): recognition/adhesion
 //   conjugate T cell holds on for conjugateTime h
 //   kill     with probability killGivenBound when the conjugate ends
@@ -13,9 +15,9 @@ import { killHazard } from "./model.js";
 export const PHYS = {
   tumorRadius: 8, // µm, melanoma cell ~16 µm across
   tcellRadius: 4, // µm
-  confluence: 0.08, // area fraction covered by tumor cells at t = 0; sparse, so T cells search (mass action)
-  tcellSpeed: 300, // µm/h (5 µm/min, crawling CD8 T cells)
-  persistence: 0.1, // h, time for a T cell to forget its heading
+  volumeFraction: 0.03, // of the cube filled by tumor cells at t = 0; sparse, so T cells search (mass action)
+  tcellSpeed: 120, // µm/h (2 µm/min, T cells in 3D matrix)
+  persistence: 0.5, // h, time for a T cell to forget its direction
   conjugateTime: 0.5, // h
   dyingTime: 1, // h a killed cell takes to disappear (display only; it counts as dead at the kill)
   dt: 1 / 60, // h
@@ -35,6 +37,11 @@ export function makeRng(seed) {
   return { uniform, normal };
 }
 
+const normalize = (v) => {
+  const n = Math.hypot(v[0], v[1], v[2]) || 1;
+  return [v[0] / n, v[1] / n, v[2] / n];
+};
+
 export class Simulation {
   // data: viz/data/tmesim.json. config: { nTumor, rho, resistantFraction, modules: [class id], killGivenBound, seed }
   constructor(data, config, { growth = true } = {}) {
@@ -46,9 +53,9 @@ export class Simulation {
     this.classIndex = Object.fromEntries(this.classes.map((c, i) => [c.id, i]));
     this.pool = this.classes.map((c) => data.cells.class.flatMap((id, i) => (id === c.id ? [i] : [])));
 
-    // Well side chosen so the initial tumor cells cover `confluence` of the floor
+    // Cube side chosen so the initial tumor cells fill `volumeFraction` of it
     const R = PHYS.tumorRadius;
-    this.L = Math.sqrt((config.nTumor * Math.PI * R * R) / PHYS.confluence);
+    this.L = Math.cbrt((config.nTumor * (4 / 3) * Math.PI * R ** 3) / PHYS.volumeFraction);
     this.contact = R + PHYS.tcellRadius;
     this.gridN = Math.floor(this.L / this.contact);
 
@@ -74,22 +81,21 @@ export class Simulation {
     modules.forEach((id, k) => (sizes[this.classIndex[id]] = Math.floor(nRes / modules.length) + (k < nRes % modules.length)));
     sizes[this.classIndex.S] = nTumor - nRes;
 
-    const minGap = 2 * PHYS.tumorRadius;
+    const R = PHYS.tumorRadius, minGap2 = (2 * R) ** 2;
+    const inside = () => R + this.rng.uniform() * (this.L - 2 * R);
     sizes.forEach((n, cls) => {
       for (let k = 0; k < n; k++) {
-        let x, y;
-        do {
-          x = this.rng.uniform() * this.L;
-          y = this.rng.uniform() * this.L;
-        } while (this.tumors.some((o) => this.dist2(x, y, o.x, o.y) < minGap * minGap));
-        this.addTumor(x, y, cls, this.pool[cls][Math.floor(this.rng.uniform() * this.pool[cls].length)]);
+        let pos;
+        do pos = [inside(), inside(), inside()];
+        while (this.tumors.some((o) => this.dist2(pos, o.pos) < minGap2));
+        this.addTumor(pos, cls, this.pool[cls][Math.floor(this.rng.uniform() * this.pool[cls].length)]);
       }
     });
   }
 
-  addTumor(x, y, cls, cell) {
-    // cell: index into data.cells (the real Perturb-CITE-seq cell this agent was drawn from)
-    const tumor = { id: this.nextId++, x, y, cls, cell, alive: true, diedAt: null, bornAt: this.t };
+  addTumor(pos, cls, cell) {
+    // pos: [x, y, z] µm; cell: index into data.cells (the real Perturb-CITE-seq cell this agent was drawn from)
+    const tumor = { id: this.nextId++, pos, cls, cell, alive: true, diedAt: null, bornAt: this.t };
     this.tumors.push(tumor);
     return tumor;
   }
@@ -99,14 +105,17 @@ export class Simulation {
     for (let k = 0; k < n; k++) {
       this.tcells.push({
         id: k,
-        x: this.rng.uniform() * this.L,
-        y: this.rng.uniform() * this.L,
-        heading: this.rng.uniform() * 2 * Math.PI,
+        pos: [0, 0, 0].map(() => this.rng.uniform() * this.L),
+        dir: this.randomDirection(),
         target: null, // tumor held in a conjugate
         until: 0, // h, end of the conjugate
-        last: null, // tumor touched on the previous step (a contact is counted once)
+        last: new Set(), // tumors touched on the previous step (a contact is counted once)
       });
     }
+  }
+
+  randomDirection() {
+    return normalize([this.rng.normal(), this.rng.normal(), this.rng.normal()]);
   }
 
   release() {
@@ -142,41 +151,46 @@ export class Simulation {
     if (this.growth) this.divide(dt);
     this.tumors = this.tumors.filter((o) => o.alive || this.t - o.diedAt < PHYS.dyingTime);
     const grid = this.buildGrid();
-    const sigma = Math.sqrt((2 / PHYS.persistence) * dt); // rotational diffusion of the heading
+    const sigma = Math.sqrt(dt / PHYS.persistence); // direction noise per step; correlation decays over ~persistence
     const { killGivenBound } = this.config;
 
     for (const c of this.tcells) {
       if (c.target) {
         if (this.t < c.until) continue;
         if (c.target.alive && this.rng.uniform() < killGivenBound) this.kill(c.target, c);
-        c.last = c.target; // do not re-bind the cell just let go
+        c.last = new Set([c.target]); // do not re-bind the cell just let go
         c.target = null;
-        c.heading = this.rng.uniform() * 2 * Math.PI;
+        c.dir = this.randomDirection();
         continue;
       }
-      c.heading += sigma * this.rng.normal();
-      c.x = this.wrap(c.x + PHYS.tcellSpeed * dt * Math.cos(c.heading));
-      c.y = this.wrap(c.y + PHYS.tcellSpeed * dt * Math.sin(c.heading));
-
-      const touched = this.nearestTumor(grid, c.x, c.y);
-      if (touched !== c.last && touched) {
-        this.contacts++;
-        const p = this.classes[touched.cls].p;
-        if (this.rng.uniform() < this.pBind * (1 + p)) this.bind(c, touched);
+      c.dir = normalize(c.dir.map((d) => d + sigma * this.rng.normal()));
+      for (let k = 0; k < 3; k++) {
+        c.pos[k] += PHYS.tcellSpeed * dt * c.dir[k];
+        // Reflect off the cube walls
+        if (c.pos[k] < 0) [c.pos[k], c.dir[k]] = [-c.pos[k], -c.dir[k]];
+        if (c.pos[k] > this.L) [c.pos[k], c.dir[k]] = [2 * this.L - c.pos[k], -c.dir[k]];
       }
-      c.last = touched;
+
+      const touched = this.touching(grid, c.pos);
+      for (const o of touched) {
+        if (c.last.has(o)) continue;
+        this.contacts++;
+        if (!c.target && this.rng.uniform() < this.pBind * (1 + this.classes[o.cls].p)) this.bind(c, o);
+      }
+      c.last = new Set(touched);
     }
     this.record();
   }
 
   divide(dt) {
-    // Net growth r as division with probability r*dt per step; the daughter sits next to its mother
+    // Net growth r as division with probability r*dt per step; the daughter sits next to its mother, inside the cube
     const { r } = this.data.params;
+    const R = PHYS.tumorRadius;
     for (const o of this.liveTumors()) {
       if (this.rng.uniform() >= r * dt) continue;
-      const a = this.rng.uniform() * 2 * Math.PI;
-      const d = 2 * PHYS.tumorRadius;
-      const kid = this.addTumor(this.wrap(o.x + d * Math.cos(a)), this.wrap(o.y + d * Math.sin(a)), o.cls, o.cell);
+      const dir = this.randomDirection();
+      const pos = o.pos.map((v, k) => Math.min(this.L - R, Math.max(R, v + 2 * R * dir[k])));
+      const kid = this.addTumor(pos, o.cls, o.cell);
       this.events.push({ type: "divide", tumor: kid, parent: o });
     }
   }
@@ -184,11 +198,9 @@ export class Simulation {
   bind(c, tumor) {
     c.target = tumor;
     c.until = this.t + PHYS.conjugateTime;
-    // Park the T cell on the tumor cell's rim, on the side it came from
-    const dx = this.delta(c.x, tumor.x), dy = this.delta(c.y, tumor.y);
-    const n = Math.hypot(dx, dy) || 1;
-    c.x = this.wrap(tumor.x + (dx / n) * this.contact);
-    c.y = this.wrap(tumor.y + (dy / n) * this.contact);
+    // Park the T cell on the tumor cell's surface, on the side it came from
+    const u = normalize(c.pos.map((v, k) => v - tumor.pos[k]));
+    c.pos = tumor.pos.map((v, k) => v + u[k] * this.contact);
     this.events.push({ type: "bind", tumor, tcell: c });
   }
 
@@ -214,46 +226,39 @@ export class Simulation {
     return this.tumors.filter((o) => o.alive);
   }
 
-  buildGrid() {
-    // Live tumor cells binned into contact-sized squares, so each T cell checks only its 3x3 neighbourhood
-    const grid = new Map();
+  cellOf(pos) {
+    // Grid index (ix, iy, iz) of a position; the grid has contact-sized boxes
     const s = this.L / this.gridN;
+    return pos.map((v) => Math.min(this.gridN - 1, Math.max(0, Math.floor(v / s))));
+  }
+
+  buildGrid() {
+    // Live tumor cells binned by box, so each T cell checks only its 3x3x3 neighbourhood
+    const grid = new Map(), n = this.gridN;
     for (const o of this.liveTumors()) {
-      const key = (Math.floor(o.x / s) % this.gridN) + this.gridN * (Math.floor(o.y / s) % this.gridN);
+      const [i, j, k] = this.cellOf(o.pos);
+      const key = i + n * (j + n * k);
       if (!grid.has(key)) grid.set(key, []);
       grid.get(key).push(o);
     }
     return grid;
   }
 
-  nearestTumor(grid, x, y) {
-    // Closest live tumor cell within contact distance of (x, y), or null
-    const n = this.gridN, s = this.L / n;
-    const ix = Math.floor(x / s), iy = Math.floor(y / s);
-    let best = null, bestD2 = this.contact * this.contact;
-    for (let dx = -1; dx <= 1; dx++) {
-      for (let dy = -1; dy <= 1; dy++) {
-        const cell = grid.get(((ix + dx + n) % n) + n * ((iy + dy + n) % n));
-        if (!cell) continue;
-        for (const o of cell) {
-          const d2 = this.dist2(x, y, o.x, o.y);
-          if (d2 < bestD2) [best, bestD2] = [o, d2];
-        }
-      }
-    }
-    return best;
+  touching(grid, pos) {
+    // Live tumor cells within contact distance of pos
+    const n = this.gridN;
+    const [i, j, k] = this.cellOf(pos);
+    const out = [], reach2 = this.contact * this.contact;
+    for (let a = Math.max(0, i - 1); a <= Math.min(n - 1, i + 1); a++)
+      for (let b = Math.max(0, j - 1); b <= Math.min(n - 1, j + 1); b++)
+        for (let c = Math.max(0, k - 1); c <= Math.min(n - 1, k + 1); c++)
+          for (const o of grid.get(a + n * (b + n * c)) || []) {
+            if (this.dist2(pos, o.pos) < reach2) out.push(o);
+          }
+    return out;
   }
 
-  // Periodic well: positions wrap, distances use the nearest image
-  wrap(v) {
-    return ((v % this.L) + this.L) % this.L;
-  }
-  delta(a, b) {
-    const d = a - b;
-    return d - this.L * Math.round(d / this.L);
-  }
-  dist2(x1, y1, x2, y2) {
-    const dx = this.delta(x1, x2), dy = this.delta(y1, y2);
-    return dx * dx + dy * dy;
+  dist2(p, q) {
+    return (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2;
   }
 }

@@ -41,7 +41,7 @@ bindOutput("speed", (v) => `${v} h/s`);
 function readConfig() {
   return {
     nTumor: +$("n-tumor").value,
-    rho: +$("rho").value,
+    rho: +$("rho").querySelector(".on").dataset.rho,
     resistantFraction: +$("res-frac").value,
     modules: [...modulesBox.querySelectorAll("input:checked")].map((i) => i.value),
     killGivenBound: +$("kill-bound").value,
@@ -66,7 +66,7 @@ function reset() {
   $("pause").disabled = true;
   $("hint").hidden = false;
   drawLegend();
-  $("calib").textContent = `Seed ${sim.config.seed}. Well ${Math.round(sim.L)} µm wide, ${sim.tumors.length} tumor cells. Press Release TILs.`;
+  $("calib").textContent = `Seed ${sim.config.seed}. Cube ${Math.round(sim.L)} µm wide, ${sim.tumors.length} tumor cells; ${Math.round(sim.config.rho * sim.config.nTumor)} TILs at ${sim.config.rho}:1. Press Release TILs.`;
 }
 
 function release() {
@@ -78,7 +78,7 @@ function release() {
   $("hint").hidden = true;
   const { kappa } = data.params;
   $("calib").innerHTML =
-    `${sim.tcells.length} TILs (ρ = ${sim.config.rho}). Contacts: <b>${sim.contactRate.toFixed(2)}</b> per tumor cell per h ` +
+    `${sim.tcells.length} TILs (${sim.config.rho}:1). Contacts: <b>${sim.contactRate.toFixed(2)}</b> per tumor cell per h ` +
     `(${(sim.contactRate / sim.config.rho).toFixed(2)} per unit ρ). Calibrated P(bind) = <b>${sim.pBind.toFixed(4)}</b> × (1 + p), ` +
     `P(kill | bound) = ${sim.config.killGivenBound}, so a non-targeting cell is killed at κρ = ${killHazard({ kappa, rho: sim.config.rho, p: 0 }).toFixed(4)} h⁻¹ (M0).`;
 }
@@ -161,6 +161,13 @@ function frame(now) {
 }
 
 $("reset").addEventListener("click", reset);
+// Changing the TIL pressure starts a new well at that ratio (E is fixed for a run, as in M0/M1)
+$("rho").querySelectorAll("button").forEach((b) =>
+  b.addEventListener("click", () => {
+    $("rho").querySelectorAll("button").forEach((o) => o.classList.toggle("on", o === b));
+    reset();
+  })
+);
 $("release").addEventListener("click", release);
 $("pause").addEventListener("click", () => {
   running = !running;

@@ -15,7 +15,7 @@
 <body>
   <header>
     <h1>TMEsim <span>live co-culture</span></h1>
-    <p>Agent version of M1: 2686 melanoma cells (real Perturb-CITE-seq cells, IFNγ arm) meet TILs on the floor of a well. <span id="params"></span></p>
+    <p>Agent version of M1: 2686 melanoma cells (real Perturb-CITE-seq cells, IFNγ arm) meet TILs in a cube of gel. <span id="params"></span></p>
   </header>
 
   <main>
@@ -29,9 +29,11 @@
       <div class="card">
         <h2>Set-up</h2>
         <label class="row">Tumor cells <input id="n-tumor" type="range" min="200" max="2000" step="100" value="1000"><output id="n-tumor-out"></output></label>
-        <label class="row">TIL : tumor (ρ)
-          <select id="rho"><option>0.5</option><option>1</option><option selected>2</option><option>4</option></select>
-        </label>
+        <div class="row">TIL pressure
+          <div id="rho" class="seg" role="group" aria-label="TIL to tumor ratio">
+            <button data-rho="1">1:1</button><button data-rho="2" class="on">2:1</button><button data-rho="4">4:1</button>
+          </div>
+        </div>
         <label class="row">Resistant share <input id="res-frac" type="range" min="0" max="0.8" step="0.05" value="0.4"><output id="res-frac-out"></output></label>
         <div id="modules" class="chips"></div>
         <label class="row" title="Only P(bind) × P(kill | bound) is set by the data; the split is a display choice">P(kill | bound) <input id="kill-bound" type="range" min="0.1" max="1" step="0.05" value="0.5"><output id="kill-bound-out"></output></label>
@@ -40,7 +42,7 @@
           <button id="release" class="primary">Release TILs</button>
           <button id="pause" disabled>Pause</button>
         </div>
-        <label class="row">Speed <input id="speed" type="range" min="0.25" max="6" step="0.25" value="1"><output id="speed-out"></output></label>
+        <label class="row">Speed <input id="speed" type="range" min="0.25" max="4" step="0.25" value="0.5"><output id="speed-out"></output></label>
         <p id="calib" class="note"></p>
       </div>
 

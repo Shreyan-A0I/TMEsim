@@ -1,5 +1,5 @@
 // Does the agent simulation reproduce M0/M1 on average? Run from the repo root: node viz/check_sim.mjs
-// For each TIL:tumor ratio, several seeds of 48 h; compares live cells per class at 48 h with the exact solution.
+// For each TIL:tumor ratio, several seeds of 48 h in the 3D cube; compares live cells per class at 48 h with the exact solution.
 import { readFileSync } from "node:fs";
 import { Simulation } from "./js/sim.js";
 import { expectedCount } from "./js/model.js";

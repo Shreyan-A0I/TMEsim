@@ -27,6 +27,10 @@ h2 { margin: 0 0 8px; font-size: 13px; font-weight: 600; display: flex; align-it
 h2 .sub { font-weight: 400; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
 i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .row { display: grid; grid-template-columns: 120px 1fr 52px; align-items: center; gap: 8px; margin: 6px 0; color: var(--muted); }
+.seg { grid-column: 2 / 4; display: flex; gap: 0; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.seg button { flex: 1; border: 0; border-radius: 0; padding: 4px 0; background: var(--bg); color: var(--muted); }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.on { background: var(--accent); color: #1b1600; font-weight: 600; }
 .row select { grid-column: 2 / 4; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
 .row output { text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; }
 input[type="range"] { width: 100%; accent-color: var(--accent); }
