@@ -16,6 +16,7 @@ Create and activate the conda environment from the repository root:
     fit/          one script per parameter fit; each writes results/params/<name>.json
     simulate/     scripts that run the fitted model
     notebooks/    exploration only; imports src, holds no reusable logic
+    viz/          live 3D viewer: agent version of M1 in the browser (export.py writes its data)
     data/
       scp/        Single Cell Portal files (all 218,331 cells)
       paper/      supplementary tables of the paper
@@ -32,6 +33,12 @@ repository root as modules so `src` is importable, e.g. `python -m fit.<script>`
 Everything under `data/` is in the repository except the processed AnnData
 (about 1 GB). `src.data.load_adata()` downloads it to
 `data/frangieh_2021.h5ad` on first use and reuses it afterwards.
+
+## Live viewer
+
+    python -m viz.export                    # viz/data/tmesim.json: params from the notebook + real IFNγ-arm cells
+    node viz/check_sim.mjs                  # agent simulation vs M1 exact solution at TIL:tumor 1, 2, 4
+    python -m http.server 8765 -d viz       # then open http://localhost:8765
 
 ## Explore the data
 

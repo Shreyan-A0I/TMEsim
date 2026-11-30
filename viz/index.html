@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TMEsim live</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+  <header>
+    <h1>TMEsim <span>live co-culture</span></h1>
+    <p>Agent version of M1: 2686 melanoma cells (real Perturb-CITE-seq cells, IFNγ arm) meet TILs on the floor of a well. <span id="params"></span></p>
+  </header>
+
+  <main>
+    <section class="stage">
+      <div id="well"></div>
+      <div id="hud"></div>
+      <p id="hint">Drag to orbit · scroll to zoom · click a tumor cell to inspect it</p>
+    </section>
+
+    <aside>
+      <div class="card">
+        <h2>Set-up</h2>
+        <label class="row">Tumor cells <input id="n-tumor" type="range" min="200" max="2000" step="100" value="1000"><output id="n-tumor-out"></output></label>
+        <label class="row">TIL : tumor (ρ)
+          <select id="rho"><option>0.5</option><option>1</option><option selected>2</option><option>4</option></select>
+        </label>
+        <label class="row">Resistant share <input id="res-frac" type="range" min="0" max="0.8" step="0.05" value="0.4"><output id="res-frac-out"></output></label>
+        <div id="modules" class="chips"></div>
+        <label class="row" title="Only P(bind) × P(kill | bound) is set by the data; the split is a display choice">P(kill | bound) <input id="kill-bound" type="range" min="0.1" max="1" step="0.05" value="0.5"><output id="kill-bound-out"></output></label>
+        <div class="buttons">
+          <button id="reset">New well</button>
+          <button id="release" class="primary">Release TILs</button>
+          <button id="pause" disabled>Pause</button>
+        </div>
+        <label class="row">Speed <input id="speed" type="range" min="0.25" max="6" step="0.25" value="1"><output id="speed-out"></output></label>
+        <p id="calib" class="note"></p>
+      </div>
+
+      <div class="card">
+        <h2>Live tumor cells, relative to t = 0</h2>
+        <p class="note">solid = simulation · dashed = M1 exact solution</p>
+        <div class="plot-wrap"><canvas id="plot"></canvas><div id="plot-tip" class="tip" hidden></div></div>
+        <div id="legend" class="legend"></div>
+      </div>
+
+      <div class="card" id="cell" hidden>
+        <h2 id="cell-title"></h2>
+        <p class="note"><span id="cell-guide"></span> · <span id="cell-status" class="status"></span></p>
+        <div id="cell-levels"></div>
+        <p class="note">Bar = this cell, tick = class mean, faint line = non-targeting mean (1×). Expression is shown, not used: killing depends only on the class's p.</p>
+      </div>
+
+      <div class="card">
+        <h2>Close-up <span id="closeup-title" class="sub"></span></h2>
+        <div id="synapse"></div>
+        <div id="closeup-stages" class="stages"></div>
+        <p id="closeup-status" class="note"></p>
+        <p id="closeup-caption"></p>
+        <div id="synapse-legend" class="legend small"></div>
+        <p class="note">Structures: PDB 1AO7 (TCR–HLA-A*02:01–β2m–peptide), 1QA9 (CD2–CD58), 1FG9 (IFNγ–IFNGR1), fetched from RCSB. Schematic of each knockout's failure mode; click a legend entry above to switch class.</p>
+      </div>
+    </aside>
+  </main>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
