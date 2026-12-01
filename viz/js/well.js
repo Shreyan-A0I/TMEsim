@@ -1,12 +1,22 @@
 // 3D view of the simulation cube (three.js). Reads a Simulation each frame; never changes it.
-// World units = µm, cube centred on the origin, y up. Tumor cells = spheres coloured by class, T cells = small spheres.
+// World units = µm, cube centred on the origin, y up. Tumor cells coloured by class, T cells point where they move;
+// surfaces from cellskin.js. T-cell positions are blended between simulation steps so motion is smooth.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { PHYS } from "./sim.js";
+import { tumorCell, tCell } from "./cellskin.js";
 import { CLASS_COLOR, TCELL, TCELL_BOUND, KILL } from "./palette.js";
 
 const DROP_SECONDS = 1.6; // TILs rain into the cube after release (display only)
 const BURST_SECONDS = 0.9; // kill marker
+const Z = new THREE.Vector3(0, 0, 1); // long axis of the cell geometries
+
+function unit(seed) {
+  // Deterministic number in [0, 1) from an integer (per-cell orientation and shape)
+  let h = Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
 
 export class WellView {
   constructor(container, onPick) {
@@ -38,6 +48,10 @@ export class WellView {
     this.burstGeometry = new THREE.SphereGeometry(PHYS.tumorRadius * 1.1, 16, 12);
     this.bursts = []; // expanding spheres marking kills
     this.clock = new THREE.Clock();
+    this.tumorSkin = tumorCell(PHYS.tumorRadius); // built once; shared by every run
+    this.tSkin = tCell(PHYS.tcellRadius);
+    this.pose = new WeakMap(); // tumor -> {q, s}: fixed random rotation and slight squash
+    this.prev = null; // T-cell positions before the latest simulation step
 
     this.raycaster = new THREE.Raycaster();
     let down = null;
@@ -68,15 +82,11 @@ export class WellView {
     this.scene.fog = new THREE.Fog("#0a0e13", L * 1.6, L * 3.4); // far side of the cube dims, for depth
 
     const cap = 4 * sim.config.nTumor; // room for growth
-    this.tumorMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(R, 22, 16), new THREE.MeshStandardMaterial({ roughness: 0.5 }), cap);
+    this.tumorMesh = new THREE.InstancedMesh(this.tumorSkin.geometry, this.tumorSkin.material, cap);
     this.tumorMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
     this.tumorMesh.count = 0;
     const nT = Math.max(1, Math.round(sim.config.rho * sim.config.nTumor));
-    this.tcellMesh = new THREE.InstancedMesh(
-      new THREE.SphereGeometry(PHYS.tcellRadius, 12, 10),
-      new THREE.MeshStandardMaterial({ roughness: 0.35, emissive: "#ffffff", emissiveIntensity: 0.12 }),
-      nT
-    );
+    this.tcellMesh = new THREE.InstancedMesh(this.tSkin.geometry, this.tSkin.material, nT);
     this.tcellMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(nT * 3), 3);
     this.tcellMesh.count = 0;
     this.scene.add(this.tumorMesh, this.tcellMesh);
@@ -94,6 +104,28 @@ export class WellView {
     this.controls.autoRotate = true;
     this.controls.update();
     this.releasedAt = null;
+    this.prev = null;
+  }
+
+  remember() {
+    // Call before each sim.step(): keeps the T-cell positions the next frame blends from
+    const n = this.sim.tcells.length;
+    if (!this.prev || this.prev.length !== 3 * n) this.prev = new Float32Array(3 * n);
+    this.sim.tcells.forEach((t, i) => this.prev.set(t.pos, 3 * i));
+  }
+
+  poseOf(o) {
+    let pose = this.pose.get(o);
+    if (!pose) {
+      const a = unit(o.id), b = unit(o.id + 7919), c = unit(o.id + 104729);
+      const axis = new THREE.Vector3(unit(o.id + 1) - 0.5, unit(o.id + 2) - 0.5, unit(o.id + 3) - 0.5).normalize();
+      pose = {
+        q: new THREE.Quaternion().setFromAxisAngle(axis, 2 * Math.PI * a),
+        s: new THREE.Vector3(1 + 0.12 * (b - 0.5), 1 + 0.12 * (c - 0.5), 1 + 0.12 * (a - 0.5)),
+      };
+      this.pose.set(o, pose);
+    }
+    return pose;
   }
 
   markRelease() {
@@ -111,7 +143,8 @@ export class WellView {
     return out.set(pos[0] - h, pos[1] - h, pos[2] - h);
   }
 
-  frame() {
+  frame(alpha = 1) {
+    // alpha in [0, 1]: fraction of the next simulation step already elapsed (for blending T-cell positions)
     const dt = this.clock.getDelta();
     const now = this.clock.getElapsedTime();
     const { m, q, p, s, c } = this.tmp;
@@ -128,20 +161,33 @@ export class WellView {
         scale *= Math.max(0.05, 1 - age);
         c.lerp(this.killColor, Math.min(1, 0.6 + age));
       }
-      this.tumorMesh.setMatrixAt(i, m.compose(this.toWorld(o.pos, p), q, s.setScalar(scale)));
+      const pose = this.poseOf(o);
+      this.tumorMesh.setMatrixAt(i, m.compose(this.toWorld(o.pos, p), pose.q, s.copy(pose.s).multiplyScalar(scale)));
       this.tumorMesh.setColorAt(i, c);
     });
     this.tumorMesh.count = sim.tumors.length;
     this.tumorMesh.instanceMatrix.needsUpdate = true;
     this.tumorMesh.instanceColor.needsUpdate = true;
 
-    // T cells: rain in from above after release; cells in a conjugate glow yellow and swell slightly
+    // T cells: rain in from above after release; long axis along the direction of travel; cells in a conjugate
+    // glow yellow, face their target and flatten against it
     const drop = this.releasedAt === null ? 1 : Math.min(1, (now - this.releasedAt) / DROP_SECONDS);
     const fall = (1 - drop) ** 2 * sim.L * 1.2;
+    const prev = this.prev && this.prev.length === 3 * sim.tcells.length ? this.prev : null;
+    const v = new THREE.Vector3();
     sim.tcells.forEach((t, i) => {
-      this.toWorld(t.pos, p);
+      const at = prev ? [0, 1, 2].map((k) => prev[3 * i + k] + (t.pos[k] - prev[3 * i + k]) * alpha) : t.pos;
+      this.toWorld(at, p);
       p.y += fall * (1 + (t.id % 5) * 0.15);
-      this.tcellMesh.setMatrixAt(i, m.compose(p, q, s.setScalar(t.target ? 1.35 : 1)));
+      if (t.target) {
+        v.set(t.target.pos[0] - t.pos[0], t.target.pos[1] - t.pos[1], t.target.pos[2] - t.pos[2]).normalize();
+        s.set(1.3, 1.3, 0.9);
+      } else {
+        v.set(t.dir[0], t.dir[1], t.dir[2]);
+        s.set(0.95, 0.95, 1.15);
+      }
+      q.setFromUnitVectors(Z, v);
+      this.tcellMesh.setMatrixAt(i, m.compose(p, q, s));
       this.tcellMesh.setColorAt(i, c.set(t.target ? TCELL_BOUND : TCELL));
     });
     this.tcellMesh.count = sim.tcells.length;

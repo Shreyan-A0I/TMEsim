@@ -143,6 +143,7 @@ function frame(now) {
   if (running) {
     acc += +$("speed").value * dtReal;
     while (acc >= PHYS.dt && sim.t < T_MAX) {
+      well.remember();
       sim.step();
       acc -= PHYS.dt;
     }
@@ -152,7 +153,7 @@ function frame(now) {
       $("release").textContent = `Done (${T_MAX} h)`;
     }
   }
-  well.frame();
+  well.frame(running ? Math.min(1, acc / PHYS.dt) : 1);
   plot.draw(sim, data.classes.filter((c) => sim.initial[c.id] > 0).map((c) => c.id));
   updateStatus();
   const stage = synapse.frame();

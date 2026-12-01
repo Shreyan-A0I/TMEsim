@@ -1,5 +1,5 @@
 // Close-up of one T cell–tumor cell contact for the selected cell's class, drawn from real crystal structures
-// (fetched from RCSB on first use; one sphere per heavy atom). Units: Å. Tumor membrane at y = 0, T cell above.
+// (RCSB files saved in viz/data/pdb/; one sphere per heavy atom). Units: Å. Tumor membrane at y = 0, T cell above.
 // The loop is a schematic of the mechanism each knockout removes; the numbers in the caption are data/M1.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -156,10 +156,10 @@ export class SynapseView {
   }
 
   load() {
-    // Fetch and align the three structures once
+    // Load and align the three structures once (local copies of files.rcsb.org/download/<ID>.pdb)
     this.loading ||= Promise.all(
       Object.entries(STRUCTURES).map(async ([key, s]) => {
-        const res = await fetch(`https://files.rcsb.org/download/${s.pdb}.pdb`);
+        const res = await fetch(`data/pdb/${s.pdb}.pdb`);
         if (!res.ok) throw new Error(`${s.pdb}: HTTP ${res.status}`);
         return [key, align(oneComplex(parsePdb(await res.text()), s.perMolecule))];
       })
