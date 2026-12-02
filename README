@@ -13,8 +13,7 @@ Create and activate the conda environment from the repository root:
 ## Layout
 
     src/          shared code imported everywhere (data loading, model, plotting)
-    fit/          one script per parameter fit; each writes results/params/<name>.json
-    simulate/     scripts that run the fitted model
+      fit_parameters/  one script per parameter fit; each writes results/params/<name>.json
     notebooks/    exploration only; imports src, holds no reusable logic
     viz/          live 3D viewer: agent version of M1 in the browser (export.py writes its data)
     data/
@@ -23,10 +22,26 @@ Create and activate the conda environment from the repository root:
       digitized/  curves read off paper figures, one CSV per panel
     results/
       params/     fitted parameter values (JSON)
-      figures/    figures produced by fit/ and simulate/
 
 Folders are created when their first file is added. Run scripts from the
-repository root as modules so `src` is importable, e.g. `python -m fit.<script>`.
+repository root as modules so `src` is importable, e.g.
+`python -m src.fit_parameters.kappa`.
+
+## Run the model
+
+Fit the parameters once (writes `results/params/*.json`; `knockouts` needs `kappa`):
+
+    python -m src.fit_parameters.growth_rate
+    python -m src.fit_parameters.kappa
+    python -m src.fit_parameters.knockouts
+
+Viability ratio T(t)/T0 for a TIL:tumor ratio, a time (h) and a knockout
+(gene, module such as `JAK/STAT` or `2`, or none for a sensitive tumor):
+
+    python -m src.model --rho 2 --t 48 --knockout B2M
+
+    from src.model import Model
+    Model().viability(rho=2, t=48, knockout="B2M")
 
 ## Data
 
@@ -36,9 +51,24 @@ Everything under `data/` is in the repository except the processed AnnData
 
 ## Live viewer
 
-    python -m viz.export                    # viz/data/tmesim.json: params from the notebook + real IFNγ-arm cells
-    node viz/check_sim.mjs                  # agent simulation vs M1 exact solution at TIL:tumor 1, 2, 4
+Agent version of M1 in the browser: tumor cells (real IFNγ-arm cells) in a
+cube of gel, TILs released on a click, live counts plotted against M1.
+
+Run (from the repository root; its data are in the repository):
+
     python -m http.server 8765 -d viz       # then open http://localhost:8765
+
+Needs a browser with WebGL and internet access (three.js loads from a CDN).
+Opening `viz/index.html` directly as a file does not work; it must be served.
+
+Use: pick the TIL:tumor ratio and modules, press Release TILs. Drag to
+rotate, scroll to zoom, click a tumor cell to see its real cell and the
+protein close-up for its knockout; click a legend entry for a class close-up.
+
+Optional:
+
+    python -m viz.export                    # rebuild viz/data/tmesim.json after the baseline notebook changes (needs the AnnData)
+    node viz/check_sim.mjs                  # agent simulation vs M1 exact solution at TIL:tumor 1, 2, 4 (Node 18+)
 
 ## Explore the data
 
