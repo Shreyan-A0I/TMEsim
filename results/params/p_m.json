@@ -1,0 +1,42 @@
+{
+  "name": "p_m",
+  "value": {
+    "0": {
+      "p": -0.2642458233838394,
+      "knockouts": [
+        "CD274"
+      ]
+    },
+    "2": {
+      "p": -0.30597686058859286,
+      "knockouts": [
+        "CD58"
+      ]
+    },
+    "3": {
+      "p": -0.4817497246491934,
+      "knockouts": [
+        "HLA-A"
+      ]
+    },
+    "6": {
+      "p": -0.3328669854054672,
+      "knockouts": [
+        "B2M"
+      ]
+    },
+    "JAK/STAT": {
+      "p": -0.4228454250484911,
+      "knockouts": [
+        "IFNGR1",
+        "IFNGR2",
+        "JAK1",
+        "JAK2",
+        "STAT1"
+      ]
+    }
+  },
+  "unit": "-",
+  "data": "s_g.json; modules: Supp. Table 6 + JAK/STAT; resistant = LFC > 0 and FDR < 0.1 at the same ratio",
+  "method": "mean s_g over the module's resistant knockouts; modules without one are left out"
+}

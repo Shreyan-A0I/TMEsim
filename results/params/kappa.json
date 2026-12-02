@@ -1,0 +1,7 @@
+{
+  "name": "kappa",
+  "value": 0.007606546843693413,
+  "unit": "h^-1",
+  "data": "data/paper/killing_48h.csv (ED Fig. 3a): 1:1, 2:1, 4:1 at 48 h",
+  "method": "ln f = -kappa * rho * t, least-squares slope through zero"
+}
