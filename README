@@ -12,36 +12,72 @@ Create and activate the conda environment from the repository root:
 
 ## Layout
 
-    src/          shared code imported everywhere (data loading, model, plotting)
-      fit_parameters/  one script per parameter fit; each writes results/params/<name>.json
-    notebooks/    exploration only; imports src, holds no reusable logic
-    viz/          live 3D viewer: agent version of M1 in the browser (export.py writes its data)
-    data/
-      scp/        Single Cell Portal files (all 218,331 cells)
-      paper/      supplementary tables of the paper
-      digitized/  curves read off paper figures, one CSV per panel
+    src/
+      data.py              loaders for the paper's data
+      model.py             Model: viability ratio T(t)/T0 from TIL ratio, time and knockout
+      fit_parameters/      one script per fitted parameter; each writes results/params/<name>.json
+        growth_rate.py     r, net tumor growth (Fig. 1b, no TILs)
+        kappa.py           kappa, killing per unit TIL:tumor ratio (ED Fig. 3a)
+        knockouts.py       s_g for all 248 screened knockouts, p_m per module (viability screen)
     results/
-      params/     fitted parameter values (JSON)
+      params/              fitted values read by Model (r, kappa, s_g, p_m as JSON)
+    notebooks/
+      01_data_exploration.ipynb
+      02_potential_m2.ipynb      protein-based susceptibility (exploratory)
+      TMEsim_baseline.ipynb      original M0/M1 notebook
+      TMEsim_evaluation.ipynb    tests of the model against paper data
+    viz/                   live 3D viewer (see below)
+    data/
+      scp/                 Single Cell Portal files (all 218,331 cells)
+      paper/               supplementary tables and numbers quoted in the paper
+      digitized/           curves read off paper figures, one CSV per panel
 
-Folders are created when their first file is added. Run scripts from the
-repository root as modules so `src` is importable, e.g.
-`python -m src.fit_parameters.kappa`.
+Run scripts from the repository root as modules so `src` is importable,
+e.g. `python -m src.model`.
 
 ## Run the model
 
-Fit the parameters once (writes `results/params/*.json`; `knockouts` needs `kappa`):
+Inputs: TIL:tumor ratio `rho`, time `t` in hours since TILs were added, and
+the `knockout`: a gene (`B2M`), a module (`JAK/STAT`, `2`, `3`, `6`, `0`) or
+none for a sensitive tumor. Output: viability ratio T(t)/T0, tumor cells at
+time t over tumor cells at the start (the y axis of Fig. 1b and 5b–d).
 
-    python -m src.fit_parameters.growth_rate
-    python -m src.fit_parameters.kappa
-    python -m src.fit_parameters.knockouts
+A module's resistant knockouts share the module's p; any other screened gene
+uses its own s_g. Fitted values are read from `results/params/`.
 
-Viability ratio T(t)/T0 for a TIL:tumor ratio, a time (h) and a knockout
-(gene, module such as `JAK/STAT` or `2`, or none for a sensitive tumor):
+Three ways to use it: (1) run `src/model.py` from the command line,
+(2) import `Model` in a script, (3) import `Model` in a notebook.
+
+**1. From the command line**
 
     python -m src.model --rho 2 --t 48 --knockout B2M
+    # s = -0.333, viability T(t)/T0 = 0.9912
+
+**2. In a script** (run from the repository root, e.g. `python -m myfolder.myscript`)
+
+    import numpy as np
+    from src.model import Model
+
+    model = Model()                                   # loads results/params/*.json once
+    model.viability(rho=2, t=48, knockout="B2M")      # 0.991
+    model.viability(rho=[1, 2, 4], t=48)              # arrays work; sensitive tumor
+    model.viability(rho=2, t=np.arange(73), knockout="JAK/STAT")   # time course
+
+    # enrichment of a knockout over sensitive cells (screen, Fig. 5f)
+    np.log2(model.viability(2, 48, "B2M") / model.viability(2, 48))
+
+    model.s("PUF60")          # s used for a knockout (+0.23, sensitized)
+    model.net_rate(2, "B2M")  # lambda in 1/h: > 0 grows, < 0 shrinks
+
+**3. In a notebook** (in `notebooks/`, so add the repository root to the path first)
+
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path.cwd().parent))
 
     from src.model import Model
-    Model().viability(rho=2, t=48, knockout="B2M")
+    model = Model()
+    model.viability(rho=2, t=48, knockout="B2M")
 
 ## Data
 
@@ -52,7 +88,7 @@ Everything under `data/` is in the repository except the processed AnnData
 ## Live viewer
 
 Agent version of M1 in the browser: tumor cells (real IFNγ-arm cells) in a
-cube of gel, TILs released on a click, live counts plotted against M1.
+cube of gel, TILs released on a click, live counts plotted against the model.
 
 Run (from the repository root; its data are in the repository):
 
