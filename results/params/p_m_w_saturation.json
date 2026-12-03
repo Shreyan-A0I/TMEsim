@@ -1,0 +1,42 @@
+{
+  "name": "p_m_w_saturation",
+  "value": {
+    "0": {
+      "p": -0.2571498263676179,
+      "knockouts": [
+        "CD274"
+      ]
+    },
+    "2": {
+      "p": -0.3129794539317094,
+      "knockouts": [
+        "CD58"
+      ]
+    },
+    "3": {
+      "p": -0.48763630142445713,
+      "knockouts": [
+        "HLA-A"
+      ]
+    },
+    "6": {
+      "p": -0.32892471709434495,
+      "knockouts": [
+        "B2M"
+      ]
+    },
+    "JAK/STAT": {
+      "p": -0.42407210255405803,
+      "knockouts": [
+        "IFNGR1",
+        "IFNGR2",
+        "JAK1",
+        "JAK2",
+        "STAT1"
+      ]
+    }
+  },
+  "unit": "-",
+  "data": "s_g_w_saturation.json; modules: Supp. Table 6 + JAK/STAT; resistant = LFC > 0 and FDR < 0.1 at the same ratio, not essential",
+  "method": "mean s_g over the module's resistant knockouts; modules without one are left out"
+}

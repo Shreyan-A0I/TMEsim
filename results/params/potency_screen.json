@@ -1,0 +1,7 @@
+{
+  "name": "potency_screen",
+  "value": 0.7489925428766787,
+  "unit": "-",
+  "data": "data/paper/killing_48h.csv (ED Fig. 3a): 1:1, 2:1, 4:1 at 48 h",
+  "method": "-ln f = c * integrated killing (Fig. 1b parameters), least-squares slope through zero"
+}

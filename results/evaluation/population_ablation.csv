@@ -1,0 +1,5 @@
+killing formula,params,"RMSE, time point held out","RMSE, ratio held out"
+constant rate (refit),1,0.2243597347674404,0.18419510673340422
++ saturation,2,0.21963254625543108,0.13541446307715582
++ exhaustion,2,0.07924614789261519,0.14318424892367437
++ saturation + exhaustion,3,0.0572729016178792,0.06298064819848868

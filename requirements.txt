@@ -13,3 +13,4 @@ seaborn
 jupyter
 # Reads the paper's supplementary tables workbook
 openpyxl
+tabulate

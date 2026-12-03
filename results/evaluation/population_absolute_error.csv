@@ -1,0 +1,3 @@
+model,"RMSE ln(T/T0), all bars","RMSE, no-TIL bars (growth only)"
+Original,0.3285083873174479,0.1664799583872299
+Saturation + exhaustion,0.17847093949872733,0.1664799583872299

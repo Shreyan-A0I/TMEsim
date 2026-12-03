@@ -1,0 +1,11 @@
+,Original,Saturation + exhaustion
+"Fig. 1b RMSE, all wells",0.230,0.051 (in)
+"Fig. 1b RMSE, time held out","0.230 [0.21, 0.25]","0.057 [0.04, 0.10]"
+"Fig. 1b RMSE, ratio held out","0.230 [0.21, 0.25]","0.063 [0.04, 0.10]"
+ED Fig. 3a RMSE (in),0.094,0.059
+"T/T0 RMSE, all bars",0.329,0.178
+CITE-seq AUROC,"0.95 [0.87, 0.99]","0.97 [0.91, 1.00]"
+CITE-seq AP,0.37,0.62
+essential genes in top 20,7,0
+protein-loss AUROC,0.76,0.79
+"Fig. 5f obs/pred (B2M, CD58, CD274)","9.2, 5.2, -1.5","7.0, 3.8, -1.2"

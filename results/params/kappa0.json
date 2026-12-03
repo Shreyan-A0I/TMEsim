@@ -1,0 +1,7 @@
+{
+  "name": "kappa0",
+  "value": 0.018464743556865088,
+  "unit": "h^-1",
+  "data": "data/digitized/fig1b.csv, 45 wells with TILs (ratios 0.25-4, 24-72 h)",
+  "method": "ln f = -kappa0 rho/(1+rho/K) (1-exp(-delta t))/delta, joint least squares, RMSE 0.051 in ln f"
+}

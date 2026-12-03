@@ -1,0 +1,3 @@
+AUROC / AP,z > 2.0 (12 hits),z > 2.5 (7 hits),z > 3.0 (7 hits)
+Original,0.84 / 0.29,0.95 / 0.37,0.95 / 0.37
+Saturation + exhaustion,0.81 / 0.43,0.97 / 0.62,0.97 / 0.62
