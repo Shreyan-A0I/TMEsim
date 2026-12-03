@@ -1,5 +1,5 @@
-# metrics and helpers shared by the validation, questions and ablation notebooks
-# works with any model that has .kappa and .viability(rho, t, knockout)
+# metrics and helpers shared by the validation and analysis notebooks
+# works with any model that has .r and .viability(rho, t, knockout)
 import copy
 
 import numpy as np
@@ -42,33 +42,40 @@ def fig1b():
     return d[["ratio", "hours", "observed"]].reset_index(drop=True)
 
 
-def fit_kappa(model, data):
-    # kappa that best fits ln(T/T0) in data (ratio, hours, observed); everything else in the model stays
-    m = copy.copy(model)
-    grid = np.linspace(0, 0.05, 5001)
-    errors = []
-    for k in grid:
-        m.kappa = k
-        errors.append(np.sum((np.log(m.viability(data["ratio"], data["hours"])) - np.log(data["observed"])) ** 2))
-    m.kappa = float(grid[int(np.argmin(errors))])
-    return m
+def killing(model, rho, t):
+    # total killing per tumor cell from 0 to t, read off any model: its growth minus what it predicts
+    return model.r * np.asarray(t, float) - np.log(model.viability(rho, t))
+
+
+def scaled_viability(model, rho, t, scale):
+    # the model with its killing multiplied by scale (1 = the model as fitted)
+    return np.exp(model.r * np.asarray(t, float) - scale * killing(model, rho, t))
+
+
+def fit_killing_scale(model, data):
+    # multiplier on the model's killing that best fits ln(T/T0) in data (ratio, hours, observed)
+    k = killing(model, data["ratio"], data["hours"])
+    y = model.r * data["hours"].to_numpy(float) - np.log(data["observed"].to_numpy(float))
+    return float(np.sum(k * y) / np.sum(k**2))
 
 
 def held_out_dose(model, data=None):
-    # for each ratio: fit kappa on the other ratios, predict this one
+    # for each ratio: fit the killing scale on the other ratios, predict this one
     data = fig1b() if data is None else data
     out = []
     for ratio in sorted(r for r in data["ratio"].unique() if r > 0):
         test = data[data["ratio"] == ratio].copy()
-        m = fit_kappa(model, data[data["ratio"] != ratio])
-        test["kappa"] = m.kappa
-        test["predicted"] = m.viability(test["ratio"], test["hours"])
+        scale = fit_killing_scale(model, data[data["ratio"] != ratio])
+        test["scale"] = scale
+        # killing per unit ratio in the first hour, so both models are on the same footing
+        test["kappa"] = scale * float(killing(model, 1.0, 1.0))
+        test["predicted"] = scaled_viability(model, test["ratio"], test["hours"], scale)
         out.append(test)
     return pd.concat(out, ignore_index=True)
 
 
 def predicted_lfc(model, knockout, rho, t=T_SCREEN):
-    # log2 of knockout / control cells after co-culture, relative to no TILs
+    # log2 of knockout / normal cells after co-culture, relative to no TILs
     ko = model.viability(rho, t, knockout) / model.viability(0, t, knockout)
     wt = model.viability(rho, t) / model.viability(0, t)
     return np.log2(ko / wt)
@@ -81,7 +88,7 @@ def held_out_lfc(model):
     out = []
     for ratio in lfc.columns:
         train = [c for c in lfc.columns if c != ratio]
-        x = m.kappa * np.array(train, float) * T_SCREEN
+        x = np.array([float(killing(model, r, T_SCREEN)) for r in train])
         s = -(np.log(2) * lfc[train]) @ x / np.sum(x**2)
         m.s_g = s.to_dict()
         m.p_m, m.module_of = {}, {}  # use each gene's own held-out s
@@ -91,7 +98,7 @@ def held_out_lfc(model):
 
 
 def competition(model):
-    # fig. 5f: arrayed knockout vs parental in one well, 48 h. not used in any fit
+    # fig. 5f: knockout vs normal cells in one well, 48 h. not used in any fit
     d = load_csv("digitized/fig5f.csv")
     d = d[(d["ratio_til_to_tumor"] > 0) & (d["genotype"] != "control")]
     d = d.rename(columns={"ratio_til_to_tumor": "ratio", "log2_enrichment": "observed"})[["genotype", "ratio", "observed"]]
