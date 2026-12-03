@@ -32,6 +32,9 @@ data/                 paper data (the 1 GB AnnData downloads on first use)
 ```bash
 python -m src.model --rho 2 --t 48 --knockout B2M
 ```
+```bash
+python -m src.evaluation   # both models on held-out data -> results/evaluation/
+```
 
 ### 2. Script (run from the repo root)
 
